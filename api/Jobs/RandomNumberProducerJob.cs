@@ -19,16 +19,11 @@ public class RandomNumberProducerJob
         try
         {
             var random = new Random();
-            var randomNumbers = new List<int>();
 
-            // Generate 5 random numbers
-            for (int i = 0; i < 5; i++)
-            {
-                randomNumbers.Add(random.Next(1, 101));
-            }
+            var randomNumber = random.Next(1, 1000);
 
-            var message = string.Join(", ", randomNumbers);
-            
+            string message = randomNumber.ToString();
+
             _rabbitMqService.PublishMessage(QueueName, message);
             
             _logger.LogInformation($"Producer job executed. Generated random numbers: {message}");

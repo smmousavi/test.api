@@ -23,13 +23,6 @@ public class RandomNumberConsumerJob
             if (message != null)
             {
                 _logger.LogInformation($"Consumer job executed. Received random numbers: {message}");
-                
-                // Process the numbers (example: calculate sum)
-                var numbers = message.Split(", ").Select(int.Parse).ToArray();
-                var sum = numbers.Sum();
-                var average = numbers.Average();
-                
-                _logger.LogInformation($"Processing complete - Count: {numbers.Length}, Sum: {sum}, Average: {average:F2}");
             }
             else
             {
