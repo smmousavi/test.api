@@ -6,32 +6,55 @@ namespace api.Services;
 
 public class RabbitMqService : IRabbitMqService, IDisposable
 {
-    private readonly IConnection _connection;
-    private readonly IChannel _channel;
+    private IConnection? _connection;
+    private IChannel? _channel;
+    private readonly IConfiguration _configuration;
     private readonly ILogger<RabbitMqService> _logger;
+    private readonly ConnectionFactory _factory;
 
     public RabbitMqService(IConfiguration configuration, ILogger<RabbitMqService> logger)
     {
+        _configuration = configuration;
         _logger = logger;
         
-        var factory = new ConnectionFactory
+        _factory = new ConnectionFactory
         {
             HostName = configuration["RabbitMQ:HostName"] ?? "localhost",
             Port = int.Parse(configuration["RabbitMQ:Port"] ?? "5672"),
             UserName = configuration["RabbitMQ:UserName"] ?? "guest",
             Password = configuration["RabbitMQ:Password"] ?? "guest"
         };
+    }
 
-        _connection = factory.CreateConnectionAsync().GetAwaiter().GetResult();
-        _channel = _connection.CreateChannelAsync().GetAwaiter().GetResult();
-        
-        _logger.LogInformation("RabbitMQ connection established");
+    private async Task EnsureConnectionAsync()
+    {
+        if (_connection == null || !_connection.IsOpen)
+        {
+            try
+            {
+                _connection = await _factory.CreateConnectionAsync();
+                _channel = await _connection.CreateChannelAsync();
+                _logger.LogInformation("RabbitMQ connection established");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to establish RabbitMQ connection");
+                throw;
+            }
+        }
     }
 
     public void PublishMessage(string queueName, string message)
     {
         try
         {
+            EnsureConnectionAsync().GetAwaiter().GetResult();
+            
+            if (_channel == null)
+            {
+                throw new InvalidOperationException("RabbitMQ channel is not initialized");
+            }
+
             _channel.QueueDeclareAsync(
                 queue: queueName,
                 durable: false,
@@ -59,6 +82,13 @@ public class RabbitMqService : IRabbitMqService, IDisposable
     {
         try
         {
+            EnsureConnectionAsync().GetAwaiter().GetResult();
+            
+            if (_channel == null)
+            {
+                throw new InvalidOperationException("RabbitMQ channel is not initialized");
+            }
+
             _channel.QueueDeclareAsync(
                 queue: queueName,
                 durable: false,

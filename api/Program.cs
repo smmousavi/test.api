@@ -1,8 +1,8 @@
-using Scalar.AspNetCore;
+using api.Jobs;
 using api.Services;
 using Hangfire;
 using Hangfire.MemoryStorage;
-using api.Jobs;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -35,11 +35,14 @@ builder.Services.AddSingleton<ITaggedCacheService, TaggedCacheService>();
 // Register RabbitMQ service
 builder.Services.AddSingleton<IRabbitMqService, RabbitMqService>();
 
-// Register Hangfire jobs
+//// Register Hangfire jobs
 builder.Services.AddTransient<RandomNumberProducerJob>();
 builder.Services.AddTransient<RandomNumberConsumerJob>();
 
-// Add Hangfire services
+//// Register consumer background service (runs every 2 seconds)
+builder.Services.AddHostedService<ConsumerBackgroundService>();
+
+//// Add Hangfire services
 builder.Services.AddHangfire(configuration => configuration
     .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
     .UseSimpleAssemblyNameTypeSerializer()
@@ -66,14 +69,11 @@ app.MapControllers();
 app.UseHangfireDashboard("/hangfire");
 
 // Schedule recurring jobs
-RecurringJob.AddOrUpdate<RandomNumberProducerJob>(
-    "produce-random-numbers",
-    job => job.Execute(),
-    "*/2 * * * *"); // Every 2 minutes
+//RecurringJob.AddOrUpdate<RandomNumberProducerJob>(
+//    "produce-random-numbers",
+//    job => job.Execute(),
+//    "*/2 * * * *"); // Every 2 minutes
 
-RecurringJob.AddOrUpdate<RandomNumberConsumerJob>(
-    "consume-random-numbers",
-    job => job.Execute(),
-    "*/1 * * * *"); // Every 1 minute
+// Consumer job now runs automatically via ConsumerBackgroundService every 2 seconds
 
 app.Run();
