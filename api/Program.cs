@@ -13,28 +13,20 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 // Add distributed cache
-// Use in-memory cache for development, Redis for production
-if (builder.Environment.IsDevelopment())
+// Use Redis if configured, otherwise use in-memory cache
+var redisConnection = builder.Configuration.GetConnectionString("Redis");
+if (!string.IsNullOrEmpty(redisConnection))
 {
-    builder.Services.AddDistributedMemoryCache();
+    builder.Services.AddStackExchangeRedisCache(options =>
+    {
+        options.Configuration = redisConnection;
+        options.InstanceName = "api_";
+    });
 }
 else
 {
-    // For production, configure Redis
-    var redisConnection = builder.Configuration.GetConnectionString("Redis");
-    if (!string.IsNullOrEmpty(redisConnection))
-    {
-        builder.Services.AddStackExchangeRedisCache(options =>
-        {
-            options.Configuration = redisConnection;
-            options.InstanceName = "api_";
-        });
-    }
-    else
-    {
-        // Fallback to memory cache if Redis not configured
-        builder.Services.AddDistributedMemoryCache();
-    }
+    // Fallback to memory cache if Redis not configured
+    builder.Services.AddDistributedMemoryCache();
 }
 
 // Register tagged cache service
